@@ -1,0 +1,281 @@
+{
+  "uid": "equipment",
+  "title": "Мониторинг оборудования",
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "browser",
+  "tags": [
+    "equipment",
+    "mlops"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Обработано",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "table",
+          "rawSql": "SELECT count(completed_at) AS value FROM equipment_metrics WHERE $__timeFilter(created_at)",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Риск сбоя",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "table",
+          "rawSql": "SELECT count(*) FILTER (WHERE alert) AS value FROM equipment_metrics WHERE $__timeFilter(created_at)",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Задержка p95",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "table",
+          "rawSql": "SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS value FROM equipment_metrics WHERE $__timeFilter(created_at)",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Ожидают результата",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "table",
+          "rawSql": "SELECT count(*) FILTER (WHERE completed_at IS NULL) AS value FROM equipment_metrics WHERE $__timeFilter(created_at)",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Замеры и предупреждения",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(created_at,'1m'), count(*) AS \"Замеры\",\n        count(*) FILTER (WHERE alert) AS \"Риск сбоя\" FROM equipment_metrics WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Качество по известным исходам",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "equipment-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "equipment-db"
+          },
+          "format": "table",
+          "rawSql": "SELECT machine AS \"Станок\",\n        count(*) FILTER (WHERE alert AND actual_failure) AS \"Подтверждённый риск\",\n        count(*) FILTER (WHERE alert AND NOT actual_failure) AS \"Ложные тревоги\",\n        count(*) FILTER (WHERE NOT alert AND actual_failure) AS \"Пропущенные сбои\",\n        count(*) FILTER (WHERE NOT alert AND NOT actual_failure) AS \"Подтверждённая норма\",\n        round(100.0 * count(*) FILTER (WHERE alert AND actual_failure) / nullif(count(*) FILTER (WHERE alert), 0), 1) AS \"Точность, %\",\n        round(100.0 * count(*) FILTER (WHERE alert AND actual_failure) / nullif(count(*) FILTER (WHERE actual_failure), 0), 1) AS \"Полнота, %\"\n        FROM equipment_metrics WHERE $__timeFilter(created_at) AND completed_at IS NOT NULL AND actual_failure IS NOT NULL GROUP BY machine ORDER BY machine",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

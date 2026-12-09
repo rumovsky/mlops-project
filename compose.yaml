@@ -1,0 +1,101 @@
+name: equipment-monitor
+
+x-app: &app
+  image: equipment-monitor-app:local
+  build: .
+  environment:
+    DATABASE_URL: postgresql://monitor:monitor-demo@db:5432/equipment
+    BROKER_URL: amqp://monitor:monitor-demo@broker:5672/%2F
+    GRAFANA_PORT: ${GRAFANA_PORT:-3300}
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_DB: equipment
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: monitor-demo
+    command: [postgres, -c, shared_buffers=24MB, -c, max_connections=35]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-equipment.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U monitor -d equipment']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+    restart: unless-stopped
+
+  broker:
+    image: rabbitmq:4.1.7-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: monitor
+      RABBITMQ_DEFAULT_PASS: monitor-demo
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+S 2:2 +A 4'
+    volumes:
+      - broker-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/conf.d/20-equipment.conf:ro
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+    mem_limit: 320m
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    depends_on:
+      db: {condition: service_healthy}
+    ports:
+      - '127.0.0.1:${APP_PORT:-8090}:8000'
+    healthcheck:
+      test: [CMD, python, -c, 'from urllib.request import urlopen; urlopen("http://localhost:8000/health", timeout=3).close()']
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    mem_limit: 128m
+
+  worker:
+    <<: *app
+    command: [python, -m, app.worker]
+    depends_on:
+      db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    mem_limit: 96m
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    depends_on:
+      db: {condition: service_healthy}
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3300}:3000'
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/equipment.json
+      GF_SECURITY_ADMIN_PASSWORD: grafana-local-demo
+      GOMEMLIMIT: 170MiB
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3000/api/health]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 30s
+    mem_limit: 384m
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  broker-data:
+  grafana-data:

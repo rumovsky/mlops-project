@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мониторинг оборудования</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="container top-inner">
+      <h1>Мониторинг оборудования</h1>
+      <nav aria-label="Разделы">
+        <a href="#history">Журнал</a>
+        <a href="/docs">API</a>
+        <a id="grafana" href="http://localhost:3300/d/equipment">Grafana</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    <div class="toolbar">
+      <div class="signal" id="signal"><span></span><span id="signal-text">Подключение</span></div>
+      <div class="actions">
+        <button id="manual" class="button primary">Добавить замер</button>
+        <button id="replay" class="button secondary">Демо · 100 замеров</button>
+      </div>
+    </div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <form class="filters" id="filters" aria-label="Фильтры">
+      <label>Период<select name="minutes"><option value="60">Последний час</option><option value="1440">Последние сутки</option><option value="10080">Последняя неделя</option></select></label>
+      <label>Источник<select name="source"><option value="all">Все источники</option><option value="manual">Ручной ввод</option><option value="replay">Демо</option></select></label>
+      <label>Станок<input name="machine" placeholder="Все станки" maxlength="16" autocomplete="off"></label>
+      <label>Заключение<select name="outcome"><option value="all">Все заключения</option><option value="alert">Риск сбоя</option><option value="normal">Норма</option><option value="pending">Ожидает</option></select></label>
+    </form>
+    <section class="metrics" aria-label="Сводка">
+      <article><span>Замеры</span><strong id="received">—</strong><small id="scored"></small></article>
+      <article><span>Риск сбоя</span><strong id="alerts">—</strong><small id="alert-rate"></small></article>
+      <article><span>Задержка p95</span><strong id="latency">—</strong><small>приём → результат</small></article>
+      <article><span>Полнота выявления</span><strong id="recall">—</strong><small id="precision"></small></article>
+    </section>
+    <div class="split">
+      <section class="panel" aria-labelledby="activity-title">
+        <div class="panel-head"><h2 id="activity-title">Замеры по времени</h2><div class="legend"><span>Замеры</span><span>Риск</span></div></div>
+        <div class="chart" id="chart" role="img" aria-label="Столбчатый график замеров и предупреждений"></div>
+        <div class="axis"><span id="axis-start">—</span><span id="axis-end">—</span></div>
+      </section>
+      <section class="panel" aria-labelledby="quality-title">
+        <div class="panel-head"><h2 id="quality-title">Известные исходы</h2></div>
+        <div class="scorecard">
+          <div><span>Подтверждённый риск</span><b id="tp">—</b></div>
+          <div><span>Ложные тревоги</span><b id="fp">—</b></div>
+          <div><span>Пропущенные сбои</span><b id="fn">—</b></div>
+          <div><span>Подтверждённая норма</span><b id="tn">—</b></div>
+        </div>
+      </section>
+    </div>
+    <section class="panel history" id="history" aria-labelledby="history-title">
+      <div class="panel-head"><h2 id="history-title">Журнал замеров</h2><span id="model" class="version"></span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Время</th><th>Станок</th><th>Источник</th><th>Заключение</th><th>Оценка риска</th><th>Факт</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">Загрузка журнала…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <dialog id="measurement-dialog" aria-labelledby="form-title">
+    <form id="measurement-form">
+      <div class="panel-head"><h2 id="form-title">Добавить замер</h2><button class="icon-button" type="button" data-close aria-label="Закрыть">×</button></div>
+      <div class="form-grid">
+        <label>Станок<input name="machine" value="M-01" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,15}" required></label>
+        <label>Температура воздуха, К<input type="number" name="air_temperature_k" value="298.1" min="200" max="500" step="any" required></label>
+        <label>Температура процесса, К<input type="number" name="process_temperature_k" value="308.6" min="200" max="600" step="any" required></label>
+        <label>Обороты, об/мин<input type="number" name="rotational_speed_rpm" value="1551" min="0" max="20000" step="any" required></label>
+        <label>Крутящий момент, Н·м<input type="number" name="torque_nm" value="42.8" min="0" max="1000" step="any" required></label>
+        <label>Износ инструмента, мин<input type="number" name="tool_wear_min" value="120" min="0" max="5000" step="any" required></label>
+      </div>
+      <div class="dialog-actions"><button class="button light" type="button" data-close>Отмена</button><button class="button primary" type="submit">Отправить</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
